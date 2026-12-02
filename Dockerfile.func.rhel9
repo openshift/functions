@@ -17,7 +17,7 @@ ARG DEFAULT_KAFKA_RUNTIME_IMAGE=registry.redhat.io/openshift-serverless-tech-pre
 # Reference to the func-util image, baked into the func binary at build time
 # so it knows which image to use for in-cluster helper tasks (socat, tar,
 # deploy/scaffold/s2i pipeline steps).
-ARG FUNC_UTILS_IMG=registry.redhat.io/openshift-serverless-tech-preview/functions-utils-rhel9@sha256:c2d95665eb4cff5ba1fb5354380c5573bad71a2d7ccdab3ce817d3ba31462d40
+ARG FUNC_UTILS_IMG=registry.redhat.io/openshift-serverless-tech-preview/functions-utils-rhel9@sha256:3d59471d519492dff5bf1367dec52569df6d540dae9a4bcab4195797490ab460
 ARG VERS=""
 
 FROM $GO_BUILDER as builder
