@@ -8,8 +8,7 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
-    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch
-      == "main"
+    pipelinesascode.tekton.dev/on-cel-expression: event == "pull_request" && target_branch == "main" && ("Dockerfile.func-cli-artifacts.rhel9.ci".pathChanged() || "cmd/func/***".pathChanged() || "pkg/***".pathChanged() || "go.mod".pathChanged() || "go.sum".pathChanged() || "LICENSE".pathChanged() || "rpms.lock.yaml".pathChanged() || ".tekton/functions-func-cli-artifacts-ci-push.yaml".pathChanged() || ".tekton/functions-func-cli-artifacts-ci-pull-request.yaml".pathChanged())
   labels:
     appstudio.openshift.io/application: serverless-functions
     appstudio.openshift.io/component: functions-func-cli-artifacts-ci
@@ -28,6 +27,16 @@ spec:
     value: 5d
   - name: dockerfile
     value: Dockerfile.func-cli-artifacts.rhel9.ci
+  - name: build-args
+    value:
+    - GO_BUILDER=registry.redhat.io/openshift/golang-builder:golang-builder-v1.26-rhel9
+    - VERS=v1.25.0-pre+serverless-2.0.1-ci
+  - name: prefetch-input
+    value: '[{"type": "gomod", "path": "."}, {"type": "rpm"}]'
+  - name: hermetic
+    value: "true"
+  - name: build-source-image
+    value: "true"
   pipelineSpec:
     description: |
       This pipeline is ideal for building container images from a Containerfile while maintaining trust after pipeline customization.
