@@ -121,7 +121,7 @@ check: check-lint check-build-tags check-goimports check-misspell check-whitespa
 
 .PHONY: check-lint
 check-lint: $(BIN_GOLANGCI_LINT) ## Run golangci-lint
-	$(BIN_GOLANGCI_LINT) run --timeout 300s
+	$(BIN_GOLANGCI_LINT) run --timeout 600s
 
 # cmd/func-util/main.go is behind "exclude_graphdriver_btrfs || !cgo", so the
 # default build context compiles only socat.go and every other check in this
