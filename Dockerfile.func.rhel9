@@ -13,6 +13,10 @@ ARG DEFAULT_NODE_BUILDER_IMAGE=registry.access.redhat.com/ubi9/nodejs-22-minimal
 ARG DEFAULT_PYTHON_BUILDER_IMAGE=registry.access.redhat.com/ubi9/python-312
 ARG DEFAULT_QUARKUS_BUILDER_IMAGE=registry.access.redhat.com/ubi9/openjdk-21
 ARG DEFAULT_KAFKA_RUNTIME_IMAGE=registry.redhat.io/openshift-serverless-tech-preview/functions-adapter-kafka-rhel9@sha256:a65e87c6434db408287957050cf5246392a67007c886303e9d88a1789fcb4cbe
+ARG GIT_CLONE_BUNDLE=ghcr.io/tektoncd/catalog/upstream/stepactions/git-clone:09f70e6a6485a7d99b01d75610870b13222732e8
+ARG GIT_INIT_IMG=ghcr.io/tektoncd/github.com/tektoncd/pipeline/cmd/git-init:v0.40.2
+ARG BASH_IMG=docker.io/library/bash:5.1
+ARG BUILDAH_IMG=registry.redhat.io/rhel9/buildah@sha256:df8acdf534d99fc7992a3307a2bf584391991e0b56fd9f53b27e2608debe8d1c
 
 # Reference to the func-util image, baked into the func binary at build time
 # so it knows which image to use for in-cluster helper tasks (socat, tar,
@@ -28,6 +32,10 @@ ARG DEFAULT_NODE_BUILDER_IMAGE
 ARG DEFAULT_PYTHON_BUILDER_IMAGE
 ARG DEFAULT_QUARKUS_BUILDER_IMAGE
 ARG DEFAULT_KAFKA_RUNTIME_IMAGE
+ARG GIT_CLONE_BUNDLE
+ARG GIT_INIT_IMG
+ARG BASH_IMG
+ARG BUILDAH_IMG
 ARG VERS
 
 ARG KVER=""
@@ -51,6 +59,10 @@ RUN if [ -f /cachi2/cachi2.env ]; then source /cachi2/cachi2.env; fi && \
 	-X knative.dev/func/pkg/k8s.SocatImage=$FUNC_UTILS_IMG \
 	-X knative.dev/func/pkg/k8s.TarImage=$FUNC_UTILS_IMG \
 	-X knative.dev/func/pkg/pipelines/tekton.FuncUtilImage=$FUNC_UTILS_IMG \
+	-X knative.dev/func/pkg/pipelines/tekton.GitCloneBundle=$GIT_CLONE_BUNDLE \
+	-X knative.dev/func/pkg/pipelines/tekton.GitInitImage=$GIT_INIT_IMG \
+	-X knative.dev/func/pkg/pipelines/tekton.BashImage=$BASH_IMG \
+	-X knative.dev/func/pkg/pipelines/tekton.BuildahImage=$BUILDAH_IMG \
 	-X knative.dev/func/pkg/s2i.DefaultGoBuilder=$DEFAULT_GO_BUILDER_IMAGE \
 	-X knative.dev/func/pkg/s2i.DefaultNodeBuilder=$DEFAULT_NODE_BUILDER_IMAGE \
 	-X knative.dev/func/pkg/s2i.DefaultPythonBuilder=$DEFAULT_PYTHON_BUILDER_IMAGE \
