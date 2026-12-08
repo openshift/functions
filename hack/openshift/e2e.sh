@@ -34,7 +34,7 @@ export FUNC_E2E_NAMESPACE="${NAMESPACE:-$(oc project -q)}"
 ROUTE_HOST=$(oc get route registry -n func-registry -o jsonpath='{.spec.host}')
 export FUNC_E2E_REGISTRY="${FUNC_E2E_REGISTRY:-${ROUTE_HOST}/func-e2e}"
 export FUNC_E2E_CLUSTER_REGISTRY="${FUNC_E2E_CLUSTER_REGISTRY:-registry.func-registry.svc:5000/func-e2e}"
-export FUNC_REGISTRY_INSECURE=true
+export FUNC_E2E_REGISTRY_INSECURE=true
 export FUNC_E2E_VERBOSE="${FUNC_E2E_VERBOSE:-true}"
 
 # The Prow build root sets GOFLAGS=-mod=vendor; this repo has no vendor dir,
