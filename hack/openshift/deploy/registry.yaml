@@ -1,0 +1,73 @@
+# In-cluster container registry for e2e tests.
+# Replaces the external ttl.sh throwaway registry with a local registry:2
+# instance reachable at registry.func-registry.svc:5000 inside the cluster
+# and via a reencrypt Route from outside. The Service CA operator generates
+# a TLS certificate so the registry serves HTTPS natively.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: func-registry
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: func-registry
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: registry-tls
+spec:
+  selector:
+    app: registry
+  ports:
+    - port: 5000
+      targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: func-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: registry
+  template:
+    metadata:
+      labels:
+        app: registry
+    spec:
+      containers:
+        - name: registry
+          image: registry:2
+          ports:
+            - containerPort: 5000
+          env:
+            - name: REGISTRY_HTTP_TLS_CERTIFICATE
+              value: /certs/tls.crt
+            - name: REGISTRY_HTTP_TLS_KEY
+              value: /certs/tls.key
+          volumeMounts:
+            - name: tls
+              mountPath: /certs
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: registry-tls
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: registry
+  namespace: func-registry
+spec:
+  to:
+    kind: Service
+    name: registry
+  port:
+    targetPort: 5000
+  tls:
+    termination: reencrypt
+    insecureEdgeTerminationPolicy: None
