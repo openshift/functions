@@ -42,7 +42,7 @@ func TestBuild(t *testing.T) {
 			cmd.Dir = dir // The script must work from outside the checkout.
 			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
 				"BUILD_LOG="+log, "VERS=test-version", "KVER=test-knative", "HASH=test-hash", "FUNC_UTILS_IMG=example.com/utils:test",
-				"GIT_CLONE_BUNDLE=example.com/git-clone:test", "GIT_INIT_IMG=example.com/git-init:test",
+				"GIT_INIT_IMG=example.com/git-init:test",
 				"BASH_IMG=example.com/bash:test", "BUILDAH_IMG=example.com/buildah:test",
 				"DEFAULT_KAFKA_RUNTIME_IMAGE=example.com/kafka-runtime:test")
 			output, err := cmd.CombinedOutput()
@@ -65,7 +65,6 @@ func TestBuild(t *testing.T) {
 				" -X knative.dev/func/pkg/k8s.SocatImage=example.com/utils:test" +
 				" -X knative.dev/func/pkg/k8s.TarImage=example.com/utils:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.FuncUtilImage=example.com/utils:test" +
-				" -X knative.dev/func/pkg/pipelines/tekton.GitCloneBundle=example.com/git-clone:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.GitInitImage=example.com/git-init:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.BashImage=example.com/bash:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.BuildahImage=example.com/buildah:test" +
