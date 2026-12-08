@@ -20,6 +20,24 @@ retry() {
   "$@"
 }
 
+# ── In-cluster registry ───────────────────────────────────────────────
+# Deploy a local registry:2 with TLS via the Service CA operator so the
+# e2e suite pushes images over HTTPS instead of relying on ttl.sh.
+oc apply -f registry.yaml
+retry oc get secret registry-tls -n func-registry
+retry oc wait -n func-registry deployment/registry \
+  --for=condition=Available --timeout=30s
+
+ROUTE_HOST=$(oc get route registry -n func-registry -o jsonpath='{.spec.host}')
+echo "Registry route: ${ROUTE_HOST}"
+
+# Tell CRI-O to treat the in-cluster registry as insecure (self-signed
+# Service CA cert). The MCO rolls this out to every worker node; start it
+# now so it progresses while Pipelines and KEDA install.
+oc patch image.config.openshift.io/cluster --type=merge -p \
+  "{\"spec\":{\"registrySources\":{\"insecureRegistries\":[\"${ROUTE_HOST}\",\"registry.func-registry.svc:5000\"]}}}"
+
+# ── Pipelines & KEDA ─────────────────────────────────────────────────
 oc apply -f pipelines-subscription.yaml -f cma-subscription.yaml
 
 # Ready implies the CSV, the controller and the webhook are up. The CSV can
@@ -40,6 +58,11 @@ for d in keda-operator keda-metrics-apiserver keda-admission \
   keda-add-ons-http-operator keda-add-ons-http-interceptor keda-add-ons-http-scaler; do
   retry oc wait -n openshift-keda "deployment/${d}" --for=condition=Available --timeout=30s
 done
+
+# Wait for the MCO to finish rolling the insecure-registry config to all
+# worker nodes. The MCO was kicked off earlier; most of the rollout ran
+# in parallel with the Pipelines/KEDA install above.
+oc wait mcp/worker --for=condition=Updated --timeout=30m
 
 ns="${TEST_NAMESPACE:-func-e2e-$(printf '%04x%04x' "${RANDOM}" "${RANDOM}")}"
 oc new-project "${ns}" >/dev/null 2>&1 || oc project "${ns}"

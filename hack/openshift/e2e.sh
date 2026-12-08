@@ -9,7 +9,8 @@
 #                   image pinned in Dockerfile.func.rhel9; Prow passes the PR's)
 #   KUBECONFIG      default ~/.kube/config
 #   NAMESPACE       default: the current oc project
-#   REGISTRY        default: a random ttl.sh namespace (anonymous, 24h)
+#   FUNC_E2E_REGISTRY        override for external push (default: Route hostname)
+#   FUNC_E2E_CLUSTER_REGISTRY override for in-cluster pull (default: svc:5000)
 #
 # Arguments go to go test and override the defaults below:
 #   ./e2e.sh -run TestCore_Deploy_Basic
@@ -27,7 +28,13 @@ FUNC_UTILS_IMG="${FUNC_UTILS_IMG:-quay.io/redhat-user-workloads/ocp-serverless-t
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 export FUNC_E2E_KUBECONFIG="${KUBECONFIG}"
 export FUNC_E2E_NAMESPACE="${NAMESPACE:-$(oc project -q)}"
-export FUNC_E2E_REGISTRY="${REGISTRY:-ttl.sh/funce2e$(printf '%04x%04x' "${RANDOM}" "${RANDOM}")}"
+
+# The Route gives an HTTPS endpoint reachable from outside the cluster.
+# In-cluster Tekton builds use the internal service address.
+ROUTE_HOST=$(oc get route registry -n func-registry -o jsonpath='{.spec.host}')
+export FUNC_E2E_REGISTRY="${FUNC_E2E_REGISTRY:-${ROUTE_HOST}/func-e2e}"
+export FUNC_E2E_CLUSTER_REGISTRY="${FUNC_E2E_CLUSTER_REGISTRY:-registry.func-registry.svc:5000/func-e2e}"
+export FUNC_REGISTRY_INSECURE=true
 export FUNC_E2E_VERBOSE="${FUNC_E2E_VERBOSE:-true}"
 
 # The Prow build root sets GOFLAGS=-mod=vendor; this repo has no vendor dir,
@@ -54,8 +61,8 @@ cp e2e/e2e_*.go "${backup}/"
 trap 'cp "${backup}"/*.go e2e/ && rm -rf "${backup}"' EXIT
 sed -i -e 's|"--builder", "pack"|"--builder", "s2i"|' -e 's|--builder=pack|--builder=s2i|' e2e/e2e_*.go
 
-# Skipped: tests needing a Knative Eventing broker, the Kind in-cluster
-# registry, or a local container daemon. See the test map in README.md.
+# Skipped: tests needing a Knative Eventing broker or a local container
+# daemon. See the test map in README.md.
 go test -tags e2e -count=1 -v -timeout 120m \
-  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestRemote_Deploy_InClusterRegistry|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders' \
+  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry' \
   ./e2e "$@"
