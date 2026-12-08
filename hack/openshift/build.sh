@@ -24,7 +24,7 @@ usage() {
   echo "Set VERS, KVER, HASH and FUNC_UTILS_IMG to override build metadata and helper images."
   echo "Set DEFAULT_GO_BUILDER_IMAGE, DEFAULT_NODE_BUILDER_IMAGE, DEFAULT_PYTHON_BUILDER_IMAGE or DEFAULT_QUARKUS_BUILDER_IMAGE to override S2I builder images."
   echo "Set DEFAULT_KAFKA_RUNTIME_IMAGE to override the default Kafka runtime image."
-  echo "Set GIT_CLONE_BUNDLE, GIT_INIT_IMG, BASH_IMG or BUILDAH_IMG to override Tekton pipeline task images."
+  echo "Set GIT_INIT_IMG, BASH_IMG or BUILDAH_IMG to override Tekton pipeline task images."
 }
 
 platforms=(linux/amd64 linux/arm64 linux/ppc64le linux/s390x darwin/amd64 darwin/arm64 windows/amd64)
@@ -79,9 +79,6 @@ ldflags+=" -X knative.dev/func/pkg/k8s.SocatImage=${utils_image}"
 ldflags+=" -X knative.dev/func/pkg/k8s.TarImage=${utils_image}"
 ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.FuncUtilImage=${utils_image}"
 
-if [[ -n "${GIT_CLONE_BUNDLE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.GitCloneBundle=${GIT_CLONE_BUNDLE}"
-fi
 if [[ -n "${GIT_INIT_IMG:-}" ]]; then
   ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.GitInitImage=${GIT_INIT_IMG}"
 fi
