@@ -21,7 +21,7 @@ ARG BUILDAH_IMG=registry.redhat.io/rhel9/buildah@sha256:df8acdf534d99fc7992a3307
 # Reference to the func-util image, baked into the func binary at build time
 # so it knows which image to use for in-cluster helper tasks (socat, tar,
 # deploy/scaffold/s2i pipeline steps).
-ARG FUNC_UTILS_IMG=registry.redhat.io/openshift-serverless-tech-preview/functions-utils-rhel9@sha256:a55dc6ea56e68c478fc6c6f9c4d5088e01ca35ea160676c72fed8234728593ca
+ARG FUNC_UTILS_IMG=registry.redhat.io/openshift-serverless-tech-preview/functions-utils-rhel9@sha256:7d27d75a9fcc17399672a582d1beaec1c419cd8421a7ebdab17d53173211dd4b
 ARG VERS=""
 
 FROM $GO_BUILDER as builder
