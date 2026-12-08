@@ -22,15 +22,21 @@ RUN if [ -f /cachi2/cachi2.env ]; then source /cachi2/cachi2.env; fi && \
 
 FROM $GO_RUNTIME
 
-RUN microdnf install -y socat tar
-
+# All utilities the cluster invokes in this image (deploy, scaffold, s2i,
+# s2i-generate, socat, sh) are builtins of the multi-call func-util binary
+# (mirroring the upstream Dockerfile.utils): the Go socat implements exactly
+# the two invocations func uses (readiness probe and TCP dialing), and the Go
+# "sh" implements the tar extraction used for source uploads to the build
+# PVC. No shell, socat or tar RPMs are needed.
 COPY --from=builder /usr/bin/main /usr/bin/func-util
 COPY LICENSE /licenses/
 
 RUN ln -s /usr/bin/func-util /usr/local/bin/deploy && \
 	ln -s /usr/bin/func-util /usr/local/bin/scaffold && \
 	ln -s /usr/bin/func-util /usr/local/bin/s2i && \
-	ln -s /usr/bin/func-util /usr/local/bin/s2i-generate
+	ln -s /usr/bin/func-util /usr/local/bin/s2i-generate && \
+	ln -s /usr/bin/func-util /usr/local/bin/socat && \
+	ln -s /usr/bin/func-util /usr/local/bin/sh
 
 USER 65532
 
