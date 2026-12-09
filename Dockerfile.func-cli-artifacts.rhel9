@@ -23,7 +23,7 @@ ARG DEFAULT_QUARKUS_BUILDER_IMAGE=registry.access.redhat.com/ubi9/openjdk-21
 ARG DEFAULT_KAFKA_RUNTIME_IMAGE=registry.redhat.io/openshift-serverless-tech-preview/functions-adapter-kafka-rhel9@sha256:286767725245c77e71c67dd044123f444e7a991768425d0ce6a94024a5f91891
 ARG GIT_INIT_IMG=registry.redhat.io/openshift-pipelines/pipelines-git-init-rhel9@sha256:c06983889ec1f83a4b82d5c82247c0624c1651081136696a0124a0819eeb124e
 ARG BASH_IMG=registry.access.redhat.com/ubi9/ubi@sha256:7e9e550cff08de263c70e4808b5d93d3cc9efd371e23e5ef2700919896696609
-ARG BUILDAH_IMG=registry.redhat.io/rhel9/buildah@sha256:df8acdf534d99fc7992a3307a2bf584391991e0b56fd9f53b27e2608debe8d1c
+ARG BUILDAH_IMG=registry.redhat.io/rhel9/buildah@sha256:a6589aca3f87a1b09355c18c167af18fa01888299247716d053dd2953a5b9123
 
 FROM $GO_BUILDER AS builder
 
