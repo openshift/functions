@@ -34,8 +34,17 @@ echo "Registry route: ${ROUTE_HOST}"
 # Tell CRI-O to treat the in-cluster registry as insecure (self-signed
 # Service CA cert). The MCO rolls this out to every worker node; start it
 # now so it progresses while Pipelines and KEDA install.
-oc patch image.config.openshift.io/cluster --type=merge -p \
-  "{\"spec\":{\"registrySources\":{\"insecureRegistries\":[\"${ROUTE_HOST}\",\"registry.func-registry.svc:5000\"]}}}"
+# A hosted control plane (HyperShift, ROSA HCP) runs no MCO in the cluster:
+# the patch would reach no node and mcp/worker does not exist. There the
+# nodes must trust the registry Route's certificate already, as they do on
+# ROSA, whose router serves a public one.
+topology=$(oc get infrastructure cluster -o jsonpath='{.status.controlPlaneTopology}')
+if [[ "${topology}" == External ]]; then
+  echo "Hosted control plane: not marking ${ROUTE_HOST} insecure on the nodes; they must trust its certificate"
+else
+  oc patch image.config.openshift.io/cluster --type=merge -p \
+    "{\"spec\":{\"registrySources\":{\"insecureRegistries\":[\"${ROUTE_HOST}\",\"registry.func-registry.svc:5000\"]}}}"
+fi
 
 # ── Pipelines & KEDA ─────────────────────────────────────────────────
 oc apply -f pipelines-subscription.yaml -f cma-subscription.yaml
@@ -62,7 +71,9 @@ done
 # Wait for the MCO to finish rolling the insecure-registry config to all
 # worker nodes. The MCO was kicked off earlier; most of the rollout ran
 # in parallel with the Pipelines/KEDA install above.
-oc wait mcp/worker --for=condition=Updated --timeout=30m
+if [[ "${topology}" != External ]]; then
+  oc wait mcp/worker --for=condition=Updated --timeout=30m
+fi
 
 ns="${TEST_NAMESPACE:-func-e2e-$(printf '%04x%04x' "${RANDOM}" "${RANDOM}")}"
 oc new-project "${ns}" >/dev/null 2>&1 || oc project "${ns}"
