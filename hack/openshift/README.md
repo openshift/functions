@@ -39,7 +39,10 @@ oc login <cluster>                                   # OCP 4.x cluster
 ```
 
 `cluster-prepare.sh` installs the operators (safe to re-run) and creates and
-switches to a fresh `func-e2e-*` namespace (or `TEST_NAMESPACE`). `e2e.sh`
+switches to a fresh `func-e2e-*` namespace (or `TEST_NAMESPACE`). On a hosted
+control plane (ROSA HCP, HyperShift) it cannot mark the registry insecure on
+the nodes, so they must already trust the registry Route's certificate, as
+they do on ROSA. `e2e.sh`
 runs in the current project (override with `NAMESPACE`). It builds `func`
 from the checkout, pushes function images to a random anonymous ttl.sh
 namespace (images expire within 24h), and swaps the tests' hardcoded `pack`
