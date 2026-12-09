@@ -24,6 +24,7 @@ cd "$(dirname "$0")/../.."
 # knative, which this cluster lacks; the git-sourced remote tests name none.
 # The downstream image defaults to raw.
 FUNC_UTILS_IMG="${FUNC_UTILS_IMG:-quay.io/redhat-user-workloads/ocp-serverless-tenant/functions-utils@$(sed -n 's/^ARG FUNC_UTILS_IMG=.*@//p' Dockerfile.func.rhel9)}"
+BUILDAH_IMG="${BUILDAH_IMG:-quay.io/buildah/stable:v1.43.5-immutable}"
 
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 export FUNC_E2E_KUBECONFIG="${KUBECONFIG}"
@@ -41,7 +42,7 @@ export FUNC_E2E_VERBOSE="${FUNC_E2E_VERBOSE:-true}"
 # so the go test below would fail.
 unset GOFLAGS
 if [[ -z "${FUNC_BIN:-}" ]]; then
-  make build FUNC_UTILS_IMG="${FUNC_UTILS_IMG}"
+  make build FUNC_UTILS_IMG="${FUNC_UTILS_IMG}" BUILDAH_IMG="${BUILDAH_IMG}"
   FUNC_BIN="${PWD}/func"
 fi
 export FUNC_E2E_BIN="${FUNC_BIN}"
