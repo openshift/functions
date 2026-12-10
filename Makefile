@@ -121,7 +121,7 @@ check: check-lint check-build-tags check-goimports check-misspell check-whitespa
 
 .PHONY: check-lint
 check-lint: $(BIN_GOLANGCI_LINT) ## Run golangci-lint
-	$(BIN_GOLANGCI_LINT) run --timeout 600s
+	$(BIN_GOLANGCI_LINT) run --timeout 300s
 
 # cmd/func-util/main.go is behind "exclude_graphdriver_btrfs || !cgo", so the
 # default build context compiles only socat.go and every other check in this
@@ -355,6 +355,12 @@ test-integration-kafka: ## Run the Kafka integration test (needs a cluster with 
 test-e2e: func-instrumented-bin ## Basic E2E tests (includes core, metadata and remote tests)
 	# Runtime and other options can be configured using the FUNC_E2E_* environment variables. see e2e_test.go
 	go test -tags e2e -timeout 60m ./e2e -v -run "TestCore_|TestMetadata_|TestRemote_|TestLifecycle_"
+	go tool covdata textfmt -i=$${FUNC_E2E_GOCOVERDIR:-.coverage} -o coverage.txt
+
+.PHONY: test-e2e-kafka-run
+test-e2e-kafka-run: func-instrumented-bin ## Run E2E tests of func run delivering from Kafka (needs a broker: FUNC_E2E_KAFKA_BROKERS)
+	# see e2e_kafka_run_test.go
+	go test -tags e2e -timeout 30m ./e2e -v -run TestKafkaRun_
 	go tool covdata textfmt -i=$${FUNC_E2E_GOCOVERDIR:-.coverage} -o coverage.txt
 
 .PHONY: test-e2e-podman

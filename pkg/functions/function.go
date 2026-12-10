@@ -227,7 +227,7 @@ type DeliverySpec struct {
 	// attempts = retry + 1). A nil value (field omitted) means unlimited retries;
 	// 0 means a single attempt with no retry. A pointer is used so the "unset =
 	// unlimited" default is distinguishable from an explicit 0.
-	Retry *int `yaml:"retry,omitempty" jsonschema:"description=Retries after the first delivery attempt. Omit for unlimited; 0 means a single attempt with no retry." jsonschema_extras:"minimum=0"`
+	Retry *int `yaml:"retry,omitempty" jsonschema:"description=Retries after the first delivery attempt. Omit for unlimited; 0 means a single attempt with no retry.,minimum=0"`
 	// BackoffPolicy is how the inter-retry delay grows: exponential (default) or
 	// linear.
 	BackoffPolicy string `yaml:"backoffPolicy,omitempty" jsonschema:"description=How the inter-retry delay grows: exponential (default) or linear,enum=exponential,enum=linear"`
@@ -276,7 +276,13 @@ func (s KafkaSASL) EffectiveMechanism() string {
 	return s.Mechanism
 }
 
-func validateKafka(kafka *KafkaConfig, invoke string) (errors []string) {
+// ValidateKafka validates run.kafka for a function invoked as invoke: it is
+// only supported with invoke: cloudevent, needs brokers, a topic and a consumer
+// group, and its security and delivery settings must be valid
+// (ValidateKafkaSecurity, ValidateKafkaDelivery). A nil kafka has nothing to
+// validate. Function.Validate runs it; it is exported for a local run, which
+// validates run.kafka but not the whole function.
+func ValidateKafka(kafka *KafkaConfig, invoke string) (errors []string) {
 	if kafka == nil {
 		return
 	}
@@ -669,7 +675,7 @@ func (f Function) Validate() error {
 		ValidateScale(f.Scale, scaleDeployer, f.Run.Kafka),
 		ValidateLabels(f.Deploy.Labels),
 		validateSource(f.Build.Source),
-		validateKafka(f.Run.Kafka, f.Invoke),
+		ValidateKafka(f.Run.Kafka, f.Invoke),
 		validateExpose(f.Deploy.Expose, f.Expose),
 	}
 
