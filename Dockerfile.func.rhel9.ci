@@ -6,7 +6,7 @@ ARG GO_BUILDER=registry.ci.openshift.org/openshift/release:rhel-9-release-golang
 #   Keep the diff hunks clear —
 # Two image bumps can merge the same day.
 #
-ARG GO_RUNTIME=registry.access.redhat.com/ubi9/ubi-minimal@sha256:d529488be6796da23a6957df54c1ba7319372de0b1e35f941626998ccdbcfa2b
+ARG GO_RUNTIME=registry.access.redhat.com/ubi9/ubi-minimal@sha256:597d58634e145d840c1508f8c4997e4b3e3a946447f50ab45324ebfcc4769e69
 
 ARG DEFAULT_GO_BUILDER_IMAGE=registry.access.redhat.com/ubi9/go-toolset
 ARG DEFAULT_NODE_BUILDER_IMAGE=registry.access.redhat.com/ubi9/nodejs-22-minimal
