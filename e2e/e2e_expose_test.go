@@ -84,6 +84,13 @@ func requiresNotOpenShift(t *testing.T) {
 	}
 }
 
+// isOpenshift returns true when the suite's cluster is OpenShift.
+// Unlike requiresOpenShift it does not skip; use it in conditional logic.
+func isOpenshift() bool {
+	os.Setenv("KUBECONFIG", Kubeconfig)
+	return k8s.IsOpenShift()
+}
+
 // TestExpose_RouteRequiresOpenShift ensures asking for a Route on a cluster
 // that has no Route API is refused, and refused BEFORE anything is created.
 // Deploying and then failing would leave a running function the user believes
