@@ -65,5 +65,5 @@ sed -i -e 's|"--builder", "pack"|"--builder", "s2i"|' -e 's|--builder=pack|--bui
 # Skipped: tests needing a Knative Eventing broker or a local container
 # daemon. See the test map in README.md.
 go test -tags e2e -count=1 -v -timeout 120m \
-  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry' \
+  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders' \
   ./e2e "$@"

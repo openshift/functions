@@ -145,7 +145,11 @@ func TestRemote_Deploy_InClusterRegistry(t *testing.T) {
 	if err := newCmd(t, "init", "-l=go").Run(); err != nil {
 		t.Fatal(err)
 	}
-	if err := newCmd(t, "deploy", "--remote", "--builder=pack", "--registry=registry.default.svc.cluster.local:5000/func").Run(); err != nil {
+	registry := "registry.default.svc.cluster.local:5000/func"
+	if isOpenshift() {
+		registry = "image-registry.openshift-image-registry.svc:5000/" + Namespace
+	}
+	if err := newCmd(t, "deploy", "--remote", "--builder=pack", fmt.Sprintf("--registry=%s", registry)).Run(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
