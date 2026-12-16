@@ -47,8 +47,9 @@ runs in the current project (override with `NAMESPACE`). It builds `func`
 from the checkout, pushes function images to a random anonymous ttl.sh
 namespace (images expire within 24h), and swaps the tests' hardcoded `pack`
 builder for the downstream `s2i` for the run only (the originals are restored
-on exit, so do not edit `e2e/e2e_*.go` during a run). Arguments go to
-`go test` and override the script's `-skip` and `-timeout`.
+on exit, so do not edit `e2e/e2e_*.go` during a run). Tests that loop over
+builders instead skip their pack runs. Arguments go to `go test` and
+override the script's `-skip` and `-timeout`.
 
 The run leaves the namespace behind for debugging; remove it with
 `oc delete project <namespace>`.
@@ -88,9 +89,10 @@ What each part of the suite needs on the cluster:
 | `TestExpose_RouteRequiresOpenShift`, `TestExpose_RemoteRouteRequiresOpenShift` | - | self-skip on OpenShift (they assert refusal on clusters without Routes) |
 | `TestRemote_Deploy_InClusterRegistry` | - | skipped: hardcodes the Kind in-cluster registry |
 | `TestCore_CredentialsDockerPusher`, `TestExpose_RouteAllBuilders` | - | skipped: pack/s2i through a local container daemon |
+| `TestRemote_Source/pack`, `TestRemote_Ref/pack`, `TestRemote_Dir/pack` | - | skipped: downstream ships s2i, and these tests loop over builders, out of the sed's reach |
 
-The default skip list is the Knative Eventing, Kind-registry and
-local-daemon rows above. `-skip '^$'` runs them too; any `-skip` you pass
+The default skip list is the Knative Eventing, Kind-registry, local-daemon
+and pack rows above. `-skip '^$'` runs them too; any `-skip` you pass
 replaces the list.
 
 ### Tekton Results
