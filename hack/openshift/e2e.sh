@@ -62,8 +62,10 @@ cp e2e/e2e_*.go "${backup}/"
 trap 'cp "${backup}"/*.go e2e/ && rm -rf "${backup}"' EXIT
 sed -i -e 's|"--builder", "pack"|"--builder", "s2i"|' -e 's|--builder=pack|--builder=s2i|' e2e/e2e_*.go
 
-# Skipped: tests needing a Knative Eventing broker or a local container
-# daemon. See the test map in README.md.
+# Skipped: tests needing a Knative Eventing broker, the Kind in-cluster
+# registry or a local container daemon, and the pack runs of the tests that
+# loop over builders, which the sed above cannot reach. See the test map in
+# README.md.
 go test -tags e2e -count=1 -v -timeout 120m \
-  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry' \
+  -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry|TestRemote_(Source|Ref|Dir)/pack' \
   ./e2e "$@"
