@@ -60,8 +60,10 @@ The run leaves the namespace behind for debugging; remove it with
 Its reference is fixed at build time (`FUNC_UTILS_IMG` ldflags). The
 upstream default deploys a function whose `func.yaml` names no deployer with
 knative, which this cluster lacks; the git-sourced remote tests hit that. So
-`e2e.sh` bakes in the downstream image that `Dockerfile.func.rhel9` pins (the
-Konflux build, public on quay.io), whose default is raw. Prow sets
+`ldflags.sh` bakes in the downstream image that
+`Dockerfile.func.rhel9.ci` pins (the Konflux build, public on quay.io),
+whose default is raw - into both the `build.sh` binary and the `go test`
+binary, which starts the dialer pod itself. Prow sets
 `FUNC_UTILS_IMG` to the image built from the PR. To test local func-util
 changes, build and push your own image and set `FUNC_UTILS_IMG`.
 

@@ -65,45 +65,10 @@ esac
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# Match the release metadata and helper image flags in the Makefile. Git
-# metadata is optional when building from a source archive without .git.
-# S2I builder image overrides are passed by the Dockerfile build args.
-vers="${VERS:-$(git describe --tags --match 'v*' 2>/dev/null || true)}"
-kver="${KVER:-$(git describe --tags --match 'knative-*' 2>/dev/null || true)}"
-hash="${HASH:-$(git rev-parse --short HEAD 2>/dev/null || true)}"
-utils_image="${FUNC_UTILS_IMG:-ghcr.io/knative/func-utils:v2}"
-ldflags="-w -s -X knative.dev/func/pkg/version.Vers=${vers}"
-ldflags+=" -X knative.dev/func/pkg/version.Kver=${kver}"
-ldflags+=" -X knative.dev/func/pkg/version.Hash=${hash}"
-ldflags+=" -X knative.dev/func/pkg/k8s.SocatImage=${utils_image}"
-ldflags+=" -X knative.dev/func/pkg/k8s.TarImage=${utils_image}"
-ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.FuncUtilImage=${utils_image}"
-
-if [[ -n "${GIT_INIT_IMG:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.GitInitImage=${GIT_INIT_IMG}"
-fi
-if [[ -n "${BASH_IMG:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.BashImage=${BASH_IMG}"
-fi
-if [[ -n "${BUILDAH_IMG:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.BuildahImage=${BUILDAH_IMG}"
-fi
-
-if [[ -n "${DEFAULT_GO_BUILDER_IMAGE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/s2i.DefaultGoBuilder=${DEFAULT_GO_BUILDER_IMAGE}"
-fi
-if [[ -n "${DEFAULT_NODE_BUILDER_IMAGE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/s2i.DefaultNodeBuilder=${DEFAULT_NODE_BUILDER_IMAGE}"
-fi
-if [[ -n "${DEFAULT_PYTHON_BUILDER_IMAGE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/s2i.DefaultPythonBuilder=${DEFAULT_PYTHON_BUILDER_IMAGE}"
-fi
-if [[ -n "${DEFAULT_QUARKUS_BUILDER_IMAGE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/s2i.DefaultQuarkusBuilder=${DEFAULT_QUARKUS_BUILDER_IMAGE}"
-fi
-if [[ -n "${DEFAULT_KAFKA_RUNTIME_IMAGE:-}" ]]; then
-  ldflags+=" -X knative.dev/func/pkg/k8s.DefaultKafkaRuntimeImage=${DEFAULT_KAFKA_RUNTIME_IMAGE}"
-fi
+# Image references and build metadata come from ldflags.sh, shared with the
+# e2e suite: defaults from Dockerfile.func.rhel9.ci, overridable through the
+# environment.
+ldflags="$(bash "$(dirname "${BASH_SOURCE[0]}")/ldflags.sh")"
 
 for platform in "${platforms[@]}"; do
   os="${platform%/*}"

@@ -4,9 +4,9 @@
 # with no Knative (raw deployer). Run cluster-prepare.sh first. See README.md.
 #
 # Environment (all optional):
-#   FUNC_BIN        prebuilt func binary to run instead of make build
-#   FUNC_UTILS_IMG  func-utils image baked into func (default: the downstream
-#                   image pinned in Dockerfile.func.rhel9; Prow passes the PR's)
+#   FUNC_BIN        prebuilt func binary to run instead of building one here
+#   FUNC_UTILS_IMG  func-utils image baked into func and the dialer (default:
+#                   pinned in Dockerfile.func.rhel9.ci; Prow passes the PR's)
 #   KUBECONFIG      default ~/.kube/config
 #   NAMESPACE       default: the current oc project
 #   FUNC_E2E_REGISTRY        override for external push (default: Route hostname)
@@ -19,12 +19,6 @@
 
 set -o errexit -o nounset -o pipefail
 cd "$(dirname "$0")/../.."
-
-# The compiled-in upstream func-utils deploys an unnamed deployer with
-# knative, which this cluster lacks; the git-sourced remote tests name none.
-# The downstream image defaults to raw.
-FUNC_UTILS_IMG="${FUNC_UTILS_IMG:-quay.io/redhat-user-workloads/ocp-serverless-tenant/functions-utils@$(sed -n 's/^ARG FUNC_UTILS_IMG=.*@//p' Dockerfile.func.rhel9)}"
-BUILDAH_IMG="${BUILDAH_IMG:-quay.io/buildah/stable:v1.43.5-immutable}"
 
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 export FUNC_E2E_KUBECONFIG="${KUBECONFIG}"
@@ -42,8 +36,8 @@ export FUNC_E2E_VERBOSE="${FUNC_E2E_VERBOSE:-true}"
 # so the go test below would fail.
 unset GOFLAGS
 if [[ -z "${FUNC_BIN:-}" ]]; then
-  make build FUNC_UTILS_IMG="${FUNC_UTILS_IMG}" BUILDAH_IMG="${BUILDAH_IMG}"
-  FUNC_BIN="${PWD}/func"
+  hack/openshift/build.sh --platform "$(go env GOOS)" "$(go env GOARCH)"
+  FUNC_BIN="${PWD}/func_$(go env GOOS)_$(go env GOARCH)"
 fi
 export FUNC_E2E_BIN="${FUNC_BIN}"
 
@@ -66,6 +60,13 @@ sed -i -e 's|"--builder", "pack"|"--builder", "s2i"|' -e 's|--builder=pack|--bui
 # registry or a local container daemon, and the pack runs of the tests that
 # loop over builders, which the sed above cannot reach. See the test map in
 # README.md.
+#
+# The shared ldflags bake the same image references into the test binary as
+# build.sh does into func: the test process itself starts the in-cluster
+# dialer pod, which must use the downstream, non-root func-utils image (the
+# compiled-in upstream one runs as root, rejected on OCP clusters, and
+# deploys an unnamed deployer with knative, which this cluster lacks).
 go test -tags e2e -count=1 -v -timeout 120m \
+  -ldflags "$(bash hack/openshift/ldflags.sh)" \
   -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry|TestRemote_(Source|Ref|Dir)/pack' \
   ./e2e "$@"
