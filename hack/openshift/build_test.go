@@ -44,6 +44,10 @@ func TestBuild(t *testing.T) {
 				"BUILD_LOG="+log, "VERS=test-version", "KVER=test-knative", "HASH=test-hash", "FUNC_UTILS_IMG=example.com/utils:test",
 				"GIT_INIT_IMG=example.com/git-init:test",
 				"BASH_IMG=example.com/bash:test", "BUILDAH_IMG=example.com/buildah:test",
+				"DEFAULT_GO_BUILDER_IMAGE=example.com/go-builder:test",
+				"DEFAULT_NODE_BUILDER_IMAGE=example.com/node-builder:test",
+				"DEFAULT_PYTHON_BUILDER_IMAGE=example.com/python-builder:test",
+				"DEFAULT_QUARKUS_BUILDER_IMAGE=example.com/quarkus-builder:test",
 				"DEFAULT_KAFKA_RUNTIME_IMAGE=example.com/kafka-runtime:test")
 			output, err := cmd.CombinedOutput()
 			if (err != nil) != tt.wantError {
@@ -68,6 +72,10 @@ func TestBuild(t *testing.T) {
 				" -X knative.dev/func/pkg/pipelines/tekton.GitInitImage=example.com/git-init:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.BashImage=example.com/bash:test" +
 				" -X knative.dev/func/pkg/pipelines/tekton.BuildahImage=example.com/buildah:test" +
+				" -X knative.dev/func/pkg/s2i.DefaultGoBuilder=example.com/go-builder:test" +
+				" -X knative.dev/func/pkg/s2i.DefaultNodeBuilder=example.com/node-builder:test" +
+				" -X knative.dev/func/pkg/s2i.DefaultPythonBuilder=example.com/python-builder:test" +
+				" -X knative.dev/func/pkg/s2i.DefaultQuarkusBuilder=example.com/quarkus-builder:test" +
 				" -X knative.dev/func/pkg/k8s.DefaultKafkaRuntimeImage=example.com/kafka-runtime:test"
 			var want strings.Builder
 			for _, platform := range tt.platforms {
