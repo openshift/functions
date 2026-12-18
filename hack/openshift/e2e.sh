@@ -62,10 +62,19 @@ cp e2e/e2e_*.go "${backup}/"
 trap 'cp "${backup}"/*.go e2e/ && rm -rf "${backup}"' EXIT
 sed -i -e 's|"--builder", "pack"|"--builder", "s2i"|' -e 's|--builder=pack|--builder=s2i|' e2e/e2e_*.go
 
+# Build ldflags so the test binary uses the downstream func-utils image,
+# mirroring what build.sh does for the func CLI binary.
+test_ldflags=""
+if [[ -n "${FUNC_UTILS_IMG:-}" ]]; then
+  test_ldflags="-X knative.dev/func/pkg/k8s.SocatImage=${FUNC_UTILS_IMG}"
+  test_ldflags+=" -X knative.dev/func/pkg/k8s.TarImage=${FUNC_UTILS_IMG}"
+  test_ldflags+=" -X knative.dev/func/pkg/pipelines/tekton.FuncUtilImage=${FUNC_UTILS_IMG}"
+fi
+
 # Skipped: tests needing a Knative Eventing broker, the Kind in-cluster
 # registry or a local container daemon, and the pack runs of the tests that
 # loop over builders, which the sed above cannot reach. See the test map in
 # README.md.
-go test -tags e2e -count=1 -v -timeout 120m \
+go test -tags e2e -count=1 -v -timeout 120m -ldflags "${test_ldflags}" \
   -skip 'TestMetadata_Subscriptions|TestMetadata_TriggerSync|TestCore_CredentialsDockerPusher|TestExpose_RouteAllBuilders|TestRemote_Deploy_InClusterRegistry|TestRemote_(Source|Ref|Dir)/pack' \
   ./e2e "$@"
