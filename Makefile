@@ -121,7 +121,7 @@ check: check-lint check-build-tags check-goimports check-misspell check-whitespa
 
 .PHONY: check-lint
 check-lint: $(BIN_GOLANGCI_LINT) ## Run golangci-lint
-	$(BIN_GOLANGCI_LINT) run --timeout 600s
+	$(BIN_GOLANGCI_LINT) run --timeout 300s
 
 # cmd/func-util/main.go is behind "exclude_graphdriver_btrfs || !cgo", so the
 # default build context compiles only socat.go and every other check in this
@@ -387,6 +387,13 @@ test-e2e-expose: func-instrumented-bin ## Run external exposure E2E tests (--exp
 	# Assertions about a Route skip unless the target cluster is OpenShift, and the
 	# assertions that func REFUSES a Route skip unless it is not. See records/test-plan-exposure.md
 	go test -tags e2e -timeout 30m ./e2e -v -run TestExpose_
+	go tool covdata textfmt -i=$${FUNC_E2E_GOCOVERDIR:-.coverage} -o coverage.txt
+
+.PHONY: test-e2e-kafka-deploy
+test-e2e-kafka-deploy: func-instrumented-bin ## Run E2E tests of func deploy delivering from Kafka (needs a cluster with KEDA + a Kafka broker)
+	# Runtime and other options can be configured using the FUNC_E2E_* environment variables. see e2e_test.go
+	# On a cluster without Knative Serving, push through the registry's host port: FUNC_E2E_REGISTRY=localhost:5001/func
+	FUNC_E2E_KAFKA_DEPLOY=true go test -tags e2e -timeout 30m ./e2e -v -run TestKafkaDeploy_
 	go tool covdata textfmt -i=$${FUNC_E2E_GOCOVERDIR:-.coverage} -o coverage.txt
 
 .PHONY: test-e2e-config-ci
