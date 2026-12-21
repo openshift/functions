@@ -92,6 +92,18 @@ RUN set -eu; \
 
 FROM $GO_RUNTIME
 
+# Re-declare the build args so the image references baked into the func
+# binaries can be recorded as image labels and extracted via inspect.
+ARG FUNC_UTILS_IMG
+ARG DEFAULT_GO_BUILDER_IMAGE
+ARG DEFAULT_NODE_BUILDER_IMAGE
+ARG DEFAULT_PYTHON_BUILDER_IMAGE
+ARG DEFAULT_QUARKUS_BUILDER_IMAGE
+ARG DEFAULT_KAFKA_RUNTIME_IMAGE
+ARG GIT_INIT_IMG
+ARG BASH_IMG
+ARG BUILDAH_IMG
+
 COPY --from=packager /artifacts/ /usr/share/func/
 COPY LICENSE /licenses/
 
@@ -107,4 +119,13 @@ LABEL name="openshift-serverless-tech-preview/functions-func-cli-artifacts-rhel9
       io.k8s.description="Provides func CLI archives for Linux, macOS and Windows." \
       io.openshift.tags="openshift,serverless,functions,func,cli-artifacts" \
       maintainer="serverless-support@redhat.com" \
-      cpe="cpe:/a:redhat:openshift_serverless:2.0::el9"
+      cpe="cpe:/a:redhat:openshift_serverless:2.0::el9" \
+      io.openshift.serverless.func.func_utils_img="${FUNC_UTILS_IMG}" \
+      io.openshift.serverless.func.default_go_builder_image="${DEFAULT_GO_BUILDER_IMAGE}" \
+      io.openshift.serverless.func.default_node_builder_image="${DEFAULT_NODE_BUILDER_IMAGE}" \
+      io.openshift.serverless.func.default_python_builder_image="${DEFAULT_PYTHON_BUILDER_IMAGE}" \
+      io.openshift.serverless.func.default_quarkus_builder_image="${DEFAULT_QUARKUS_BUILDER_IMAGE}" \
+      io.openshift.serverless.func.default_kafka_runtime_image="${DEFAULT_KAFKA_RUNTIME_IMAGE}" \
+      io.openshift.serverless.func.git_init_img="${GIT_INIT_IMG}" \
+      io.openshift.serverless.func.bash_img="${BASH_IMG}" \
+      io.openshift.serverless.func.buildah_img="${BUILDAH_IMG}"
