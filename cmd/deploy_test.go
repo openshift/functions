@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -243,7 +244,7 @@ func testConfigPrecedence(cmdFn commandConstructor, t *testing.T) {
 	root := FromTempDirectory(t)
 	t.Setenv("XDG_CONFIG_HOME", home) // sets registry.example.com/global
 	f := fn.Function{Runtime: "go", Root: root, Name: "f"}
-	if f, err = fn.New().Init(f); err != nil {
+	if _, err = fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmdFn(clientFn).Execute(); err != nil {
@@ -1392,8 +1393,7 @@ func TestDeploy_Namespace(t *testing.T) {
 
 	// A function which will be repeatedly, mockingly deployed
 	f := fn.Function{Root: root, Runtime: "go", Registry: TestRegistry}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1557,8 +1557,7 @@ func TestDeploy_NamespaceRedeployWarning(t *testing.T) {
 		Root:    root,
 		Deploy:  fn.DeploySpec{Namespace: "funcns", Deployer: deployers.Default},
 	}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1584,7 +1583,7 @@ func TestDeploy_NamespaceRedeployWarning(t *testing.T) {
 	}
 
 	// Ensure the function was saved as having been deployed to the correct ns
-	f, err = fn.NewFunction(root)
+	f, err := fn.NewFunction(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1609,7 +1608,7 @@ func TestDeploy_NamespaceUpdateWarning(t *testing.T) {
 			Deployer:  deployers.Default,
 		},
 	}
-	f, err := fn.New().Init(f)
+	_, err := fn.New().Init(f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1667,7 +1666,7 @@ func TestDeploy_BasicRedeployInCorrectNamespace(t *testing.T) {
 		Root:     root,
 		Registry: TestRegistry,
 	}
-	f, err := fn.New().Init(f)
+	_, err := fn.New().Init(f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1707,7 +1706,7 @@ func TestDeploy_BasicRedeployPipelinesCorrectNamespace(t *testing.T) {
 		Root:     root,
 		Registry: TestRegistry,
 	}
-	f, err := fn.New().Init(f)
+	_, err := fn.New().Init(f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1759,8 +1758,7 @@ func TestDeploy_NamespaceChangePreservesExternalRegistry(t *testing.T) {
 		Registry: "docker.io/user",
 		Deploy:   fn.DeploySpec{Namespace: "ns1", Deployer: deployers.Default},
 	}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1794,8 +1792,7 @@ func TestDeploy_NamespaceChangeUpdatesInternalRegistry(t *testing.T) {
 		Registry: "image-registry.openshift-image-registry.svc:5000/ns1",
 		Deploy:   fn.DeploySpec{Namespace: "ns1", Deployer: deployers.Default},
 	}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1923,8 +1920,7 @@ func testRegistryLoads(cmdFn commandConstructor, t *testing.T) {
 		Runtime:  "go",
 		Registry: "example.com/alice",
 	}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1935,7 +1931,7 @@ func testRegistryLoads(cmdFn commandConstructor, t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f, err = fn.NewFunction(root)
+	f, err := fn.NewFunction(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1966,11 +1962,15 @@ func testRegistryOrImageRequired(cmdFn commandConstructor, t *testing.T) {
 
 	// If neither --registry nor --image are provided, and the client was not
 	// instantiated with a default registry, a ErrRegistryRequired is expected.
+	// The error carries the CLI guidance even though no prompt ran.
 	cmd.SetArgs([]string{}) // this explicit clearing of args may not be necessary
-	if err := cmd.Execute(); err != nil {
-		if !errors.Is(err, fn.ErrRegistryRequired) {
-			t.Fatalf("expected ErrRegistryRequired, got error: %v", err)
-		}
+	err = cmd.Execute()
+	var guided *ErrRegistryRequired
+	if !errors.As(err, &guided) || guided.Cmd != cmd.Name() || !errors.Is(err, fn.ErrRegistryRequired) {
+		t.Fatalf("expected ErrRegistryRequired with guidance, got error: %v", err)
+	}
+	if want := "func " + cmd.Name() + " --registry"; !strings.Contains(err.Error(), want) {
+		t.Fatalf("expected guidance %q, got: %v", want, err)
 	}
 
 	// earlire test covers the --registry only case, test here that --image
@@ -2207,8 +2207,7 @@ func TestDeploy_UnsetFlag(t *testing.T) {
 
 	// Create a function
 	f := fn.Function{Runtime: "go", Root: root, Registry: TestRegistry}
-	f, err := fn.New().Init(f)
-	if err != nil {
+	if _, err := fn.New().Init(f); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2221,7 +2220,7 @@ func TestDeploy_UnsetFlag(t *testing.T) {
 	}
 
 	// Load the function and confirm the domain was persisted
-	f, err = fn.NewFunction(root)
+	f, err := fn.NewFunction(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3479,6 +3478,159 @@ func TestDeploy_ExposeRouteUnreachableClusterIsNotAPlatformClaim(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "could not be reached") {
 		t.Errorf("expected the refusal to name the real reason, got:\n%v", err)
+	}
+}
+
+// stubClusterPrecheck replaces the cluster precheck for the test with one
+// which records what it was asked about and returns err.
+func stubClusterPrecheck(t *testing.T, err error) (asked *fn.Function, deployer *string) {
+	t.Helper()
+	asked, deployer = &fn.Function{}, new(string)
+	restore := clusterPrecheck
+	t.Cleanup(func() { clusterPrecheck = restore })
+	clusterPrecheck = func(_ context.Context, _ io.Writer, f fn.Function, d string) error {
+		*asked, *deployer = f, d
+		return err
+	}
+	return
+}
+
+// TestDeploy_ClusterPrecheckWarning ensures a warning from the cluster
+// precheck, such as a subscribed broker that does not exist yet, is shown to
+// the user and does not stop the deploy.
+func TestDeploy_ClusterPrecheckWarning(t *testing.T) {
+	root := FromTempDirectory(t)
+	if _, err := fn.New().Init(fn.Function{Runtime: "go", Root: root, Registry: TestRegistry}); err != nil {
+		t.Fatal(err)
+	}
+	const warning = `Warning: broker "default" does not exist in namespace "my-ns" yet`
+	restore := clusterPrecheck
+	t.Cleanup(func() { clusterPrecheck = restore })
+	clusterPrecheck = func(_ context.Context, w io.Writer, _ fn.Function, _ string) error {
+		fmt.Fprintln(w, warning)
+		return nil
+	}
+
+	d := mock.NewDeployer()
+	cmd := NewDeployCmd(NewTestClient(
+		fn.WithBuilder(mock.NewBuilder()),
+		fn.WithPusher(mock.NewPusher()),
+		fn.WithDeployer(d),
+		fn.WithRegistry(TestRegistry),
+	))
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs([]string{"--namespace", "my-ns"})
+
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !d.DeployInvoked {
+		t.Error("expected the deploy to go on after a precheck warning")
+	}
+	if !strings.Contains(out.String(), warning) {
+		t.Errorf("expected the precheck warning in the output, got:\n%s", out.String())
+	}
+}
+
+// TestDeploy_ClusterPrecheck ensures the deploy asks the cluster precheck
+// about the function as configured and the deployer resolved for it, and that
+// a failed precheck stops the deploy before anything is built, pushed or
+// deployed, while a passed one lets it go on.
+func TestDeploy_ClusterPrecheck(t *testing.T) {
+	missing := errors.New("Knative Serving is not installed on the cluster")
+	tests := []struct {
+		name         string
+		args         []string
+		precheckErr  error
+		wantDeployer string
+	}{
+		{name: "default deployer", precheckErr: missing, wantDeployer: "knative"},
+		{name: "raw", args: []string{"--deployer", "raw"}, precheckErr: missing, wantDeployer: "raw"},
+		{name: "keda", args: []string{"--deployer", "keda"}, precheckErr: missing, wantDeployer: "keda"},
+		{name: "passed", wantDeployer: "knative"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := FromTempDirectory(t)
+			f, err := fn.New().Init(fn.Function{Runtime: "go", Root: root, Registry: TestRegistry})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Deploy.Subscriptions = []fn.KnativeSubscription{{Source: "my-broker"}}
+			if err := f.Write(); err != nil {
+				t.Fatal(err)
+			}
+			asked, deployer := stubClusterPrecheck(t, tt.precheckErr)
+
+			var (
+				builder = mock.NewBuilder()
+				pusher  = mock.NewPusher()
+				d       = mock.NewDeployer()
+			)
+			cmd := NewDeployCmd(NewTestClient(
+				fn.WithBuilder(builder),
+				fn.WithPusher(pusher),
+				fn.WithDeployer(d),
+				fn.WithRegistry(TestRegistry),
+			))
+			cmd.SetArgs(append([]string{"--namespace", "my-ns"}, tt.args...))
+			err = cmd.Execute()
+
+			if *deployer != tt.wantDeployer {
+				t.Errorf("expected the precheck for deployer %q, got %q", tt.wantDeployer, *deployer)
+			}
+			if asked.Namespace != "my-ns" || len(asked.Deploy.Subscriptions) != 1 {
+				t.Errorf("expected the precheck for the configured function, got namespace %q, subscriptions %v",
+					asked.Namespace, asked.Deploy.Subscriptions)
+			}
+			if tt.precheckErr == nil {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !d.DeployInvoked {
+					t.Error("expected a passed precheck to let the deploy go on")
+				}
+				return
+			}
+			if !errors.Is(err, tt.precheckErr) {
+				t.Fatalf("expected the precheck error, got: %v", err)
+			}
+			if builder.BuildInvoked || pusher.PushInvoked || d.DeployInvoked {
+				t.Errorf("expected nothing built, pushed or deployed after a failed precheck: built %v, pushed %v, deployed %v",
+					builder.BuildInvoked, pusher.PushInvoked, d.DeployInvoked)
+			}
+		})
+	}
+}
+
+// TestDeploy_ClusterPrecheckRemote ensures a remote deploy of a git repository
+// is prechecked for the function committed there, and that a failed precheck
+// stops it before the pipeline runs.
+func TestDeploy_ClusterPrecheckRemote(t *testing.T) {
+	_ = FromTempDirectory(t)
+	url, _ := ServeGitRepository(t, map[string]map[string]string{
+		"main": {"func.yaml": funcYAML("remote-fn", "deployer: keda\n")},
+	})
+	missing := errors.New("KEDA is not installed on the cluster")
+	asked, deployer := stubClusterPrecheck(t, missing)
+
+	pipeliner := mock.NewPipelinesProvider()
+	cmd := NewDeployCmd(NewTestClient(
+		fn.WithPipelinesProvider(pipeliner),
+		fn.WithRegistry(TestRegistry),
+	))
+	cmd.SetArgs([]string{"--remote", "--source=" + url})
+
+	if err := cmd.Execute(); !errors.Is(err, missing) {
+		t.Fatalf("expected the precheck error, got: %v", err)
+	}
+	if asked.Name != "remote-fn" || *deployer != "keda" {
+		t.Errorf("expected the precheck for remote-fn on keda, got %q on %q", asked.Name, *deployer)
+	}
+	if pipeliner.RunInvoked {
+		t.Error("expected the pipeline not to run after a failed precheck")
 	}
 }
 
