@@ -38,9 +38,9 @@ NAME
 SYNOPSIS
 	{{rootCmdUse}} deploy [-R|--remote] [-r|--registry] [-i|--image] [-n|--namespace]
 	             [-e|--env] [-s|--source] [-t|--revision] [-d|--source-dir]
-	             [-b|--build] [--builder] [--builder-image] [-p|--push]
+	             [--build] [-b|--builder] [--builder-image] [-u|--push]
 	             [--domain] [--platform] [--build-timestamp] [--pvc-size]
-	             [--service-account] [-c|--confirm] [-v|--verbose]
+	             [--service-account] [-p|--path] [-c|--confirm] [-v|--verbose]
 	             [--registry-insecure] [--registry-authfile] [--remote-storage-class]
 
 DESCRIPTION
@@ -159,7 +159,7 @@ EXAMPLES
 			"deployer", "expose", "registry", "registry-insecure", "registry-authfile",
 			"remote", "username", "password", "token", "verbose", "remote-storage-class"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDeploy(cmd, newClient)
+			return wrapRegistryRequiredError(runDeploy(cmd, newClient), "deploy")
 		},
 	}
 
@@ -348,6 +348,14 @@ func runDeploy(cmd *cobra.Command, newClient ClientFactory) (err error) {
 		}
 	}
 
+	// Stop before building or creating anything if the cluster lacks
+	// something this deploy needs, such as Knative Serving for the knative
+	// deployer. A broker a subscription names that does not exist yet is only
+	// a warning. Skipped when the cluster cannot be asked.
+	if err = clusterPrecheck(cmd.Context(), cmd.OutOrStderr(), f, cfg.Deployer); err != nil {
+		return
+	}
+
 	changingNamespace := func(f fn.Function) bool {
 		// We're changing namespace if:
 		return f.Deploy.Namespace != "" && // it's already deployed
@@ -469,6 +477,11 @@ func runDeploy(cmd *cobra.Command, newClient ClientFactory) (err error) {
 	// changes to the filesystem should not rebuild again unless `--build`
 	return f.Stamp()
 }
+
+// clusterPrecheck checks that the cluster has what deploying a function with
+// a deployer needs. A variable so that tests, which have no cluster, can
+// replace it.
+var clusterPrecheck = k8s.PrecheckDeploy
 
 // build determines if the function should be built based on given flag
 func build(cmd *cobra.Command, flag string, f fn.Function) (bool, error) {
