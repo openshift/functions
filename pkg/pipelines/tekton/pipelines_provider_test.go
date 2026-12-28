@@ -3,18 +3,27 @@ package tekton
 import (
 	"archive/tar"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	v1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
+	pipelineClient "github.com/tektoncd/pipeline/pkg/client/clientset/versioned/typed/pipeline/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apiErrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/rest"
 
 	fn "knative.dev/func/pkg/functions"
 	"knative.dev/func/pkg/k8s"
@@ -113,13 +122,13 @@ func TestSourcesAsTarStream_RootedLinkTarget(t *testing.T) {
 	}
 }
 
-// TestSourcesAsTarStream_ExcludesFuncDir ensures the local runtime directory
-// (.func) is never uploaded to the cluster — most importantly the credential
+// TestSourcesAsTarStream_DefaultExclusions ensures .env and .func are
+// never uploaded to the cluster — most importantly the credential
 // file .func/local.yaml — even when the function has NO .gitignore. The
 // exclusion must come from the authoritative DefaultIgnored policy, not from a
 // .gitignore happening to list it. Scaffolding under .func/build is regenerated
 // on-cluster by the func-scaffold step, so it is not needed in the upload.
-func TestSourcesAsTarStream_ExcludesFuncDir(t *testing.T) {
+func TestSourcesAsTarStream_DefaultExclusions(t *testing.T) {
 	root := t.TempDir()
 	// deliberately NO .gitignore is written
 	mustWrite := func(rel, content string) {
@@ -132,6 +141,7 @@ func TestSourcesAsTarStream_ExcludesFuncDir(t *testing.T) {
 		}
 	}
 	mustWrite("app.js", "module.exports = () => {}\n") // a normal source file
+	mustWrite(".env", "LOCAL_ONLY=true\n")
 	mustWrite(".func/local.yaml", "auth:\n- cluster-url: https://secret\n  user:\n    token: SECRET\n")
 	mustWrite(".func/build/service/main.py", "# scaffolding\n")
 	mustWrite(".func/built-image", "example.com/img@sha256:deadbeef\n")
@@ -149,8 +159,8 @@ func TestSourcesAsTarStream_ExcludesFuncDir(t *testing.T) {
 			}
 			t.Fatal(err)
 		}
-		if strings.HasPrefix(hdr.Name, "source/.func") {
-			t.Errorf(".func entry leaked into the upload stream: %q", hdr.Name)
+		if hdr.Name == "source/.env" || strings.HasPrefix(hdr.Name, "source/.func") {
+			t.Errorf("unexpected entry in the upload stream: %q", hdr.Name)
 		}
 		if hdr.Name == "source/app.js" {
 			appFound = true
@@ -158,6 +168,72 @@ func TestSourcesAsTarStream_ExcludesFuncDir(t *testing.T) {
 	}
 	if !appFound {
 		t.Error("the app.js source file is missing from the stream")
+	}
+}
+
+// TestSourcesAsTarStream_Modes ensures the upload does not depend on the
+// on-disk modes or owner of the source, such as files created under
+// umask 077: directories and executables are 0755, other files 0644, all
+// owned by nobody.
+func TestSourcesAsTarStream_Modes(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "dir"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "dir", "file.txt"), []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "run.sh"), []byte("#!/bin/sh\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Windows has no execute bit, and gives modes as 0777 and 0666.
+	if runtime.GOOS != "windows" {
+		for _, p := range []string{"dir", "dir/file.txt", "run.sh"} {
+			fi, err := os.Stat(filepath.Join(root, p))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fi.Mode().Perm()&0o077 != 0 {
+				t.Fatalf("%v: expected owner-only mode on disk, got %v", p, fi.Mode().Perm())
+			}
+		}
+	}
+
+	want := map[string]int64{
+		"source/dir":          0o755,
+		"source/dir/file.txt": 0o644,
+		"source/run.sh":       0o755,
+	}
+	if runtime.GOOS == "windows" {
+		want["source/run.sh"] = 0o644
+	}
+
+	rc := sourcesAsTarStream(fn.Function{Root: root})
+	t.Cleanup(func() { _ = rc.Close() })
+
+	tr := tar.NewReader(rc)
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hdr.Uid != 65534 || hdr.Gid != 65534 {
+			t.Errorf("%v: expected owner nobody (65534), got %v:%v", hdr.Name, hdr.Uid, hdr.Gid)
+		}
+		mode, ok := want[strings.TrimSuffix(hdr.Name, "/")]
+		if !ok {
+			continue
+		}
+		if got := hdr.Mode & int64(fs.ModePerm); got != mode {
+			t.Errorf("%v: expected mode %o, got %o", hdr.Name, mode, got)
+		}
+		delete(want, strings.TrimSuffix(hdr.Name, "/"))
+	}
+	for name := range want {
+		t.Errorf("%v missing from the stream", name)
 	}
 }
 
@@ -362,5 +438,58 @@ func TestSourcesAsTarStream_InjectsEffectiveConfig(t *testing.T) {
 	}
 	if string(disk) != diskYaml {
 		t.Errorf("on-disk func.yaml was mutated by the upload:\n%s", disk)
+	}
+}
+
+// TestFindNewestPipelineRunWithRetry_NotStarted ensures the most recently
+// created run is found wherever a run without a StartTime is in the list. Names
+// are generated, so the API may return the runs in any order.
+func TestFindNewestPipelineRunWithRetry_NotStarted(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	run := func(name string, age time.Duration, started bool) v1.PipelineRun {
+		created := metav1.NewTime(base.Add(-age))
+		pr := v1.PipelineRun{ObjectMeta: metav1.ObjectMeta{Name: name, CreationTimestamp: created}}
+		if started {
+			pr.Status.StartTime = &created
+		}
+		return pr
+	}
+	oldest := run("oldest", 2*time.Hour, true)
+	stuck := run("stuck", time.Hour, false)
+	started := run("newest", 0, true)
+	pending := run("newest", 0, false)
+
+	tests := []struct {
+		name string
+		runs []v1.PipelineRun
+	}{
+		{name: "older run not started, listed first", runs: []v1.PipelineRun{stuck, oldest, started}},
+		{name: "older run not started, listed between", runs: []v1.PipelineRun{oldest, stuck, started}},
+		{name: "newest run not started, listed first", runs: []v1.PipelineRun{pending, oldest}},
+		{name: "newest run not started, listed last", runs: []v1.PipelineRun{oldest, pending}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(v1.PipelineRunList{
+					TypeMeta: metav1.TypeMeta{APIVersion: "tekton.dev/v1", Kind: "PipelineRunList"},
+					Items:    tt.runs,
+				})
+			}))
+			t.Cleanup(srv.Close)
+			client, err := pipelineClient.NewForConfig(&rest.Config{Host: srv.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := findNewestPipelineRunWithRetry(t.Context(), fn.Function{Name: "my-func"}, "test-ns", client)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got.Name != "newest" {
+				t.Errorf("pipeline run: got %q, want %q", got.Name, "newest")
+			}
+		})
 	}
 }

@@ -144,6 +144,8 @@ func deploy(ctx context.Context) error {
 		return fmt.Errorf("cannot load function: %w", err)
 	}
 
+	f = applyDeployOverrides(f)
+
 	var digestPart string
 	if d, err := os.ReadFile(imageDigestFileName); err == nil {
 		digestPart = "@" + string(d)
@@ -195,6 +197,12 @@ func deploy(ctx context.Context) error {
 			return fmt.Errorf("expose is %q but this is not an OpenShift cluster: "+
 				"route.openshift.io Routes are an OpenShift-specific resource", f.Expose)
 		}
+	}
+
+	// The same precheck as the CLI's, which also covers a deploy the CLI did
+	// not start. Skipped when the cluster cannot be asked.
+	if err := k8s.PrecheckDeploy(ctx, os.Stderr, f, deployer); err != nil {
+		return err
 	}
 
 	client := fn.New(fn.WithDeployer(d))
